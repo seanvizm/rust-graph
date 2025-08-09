@@ -12,11 +12,11 @@ A high-performance graph database API built with Rust, Axum, and Apache Cassandr
 - **Health Monitoring**: Built-in health check endpoints
 - **Error Handling**: Comprehensive error handling with proper HTTP status codes
 
-Quick Links
+## Quick Links
 
-API Documentation: http://localhost:3000/swagger-ui (when server is running)
-OpenAPI Spec: http://localhost:3000/api-docs/openapi.json
-Health Check: http://localhost:3000/health
+- API Documentation: http://localhost:3000/swagger-ui (when server is running)
+- OpenAPI Spec: http://localhost:3000/api-docs/openapi.json
+- Health Check: http://localhost:3000/health
 
 ## Project Structure
 
