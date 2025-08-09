@@ -134,9 +134,9 @@ async fn main() -> anyhow::Result<()> {
         .with_state(app_state);
 
     // Run the server
-    let listener = TcpListener::bind("0.0.0.0:3000").await?;
-    info!("Server running on http://0.0.0.0:3000");
-    info!("Swagger UI available at http://0.0.0.0:3000/swagger-ui");
+    let listener = TcpListener::bind("127.0.0.1:3000").await?;
+    info!("Server running on http://127.0.0.1:3000");
+    info!("Swagger UI available at http://127.0.0.1:3000/swagger-ui");
     
     axum::serve(listener, app).await?;
 
