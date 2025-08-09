@@ -1,7 +1,7 @@
 use axum::{
-    extract::State,
-    http::StatusCode,
-    response::Json,
+    // extract::State,
+    // http::StatusCode,
+    // response::Json,
     routing::{get, post, delete},
     Router,
 };
@@ -10,6 +10,8 @@ use tokio::net::TcpListener;
 use tower_http::cors::CorsLayer;
 use tracing::{info, Level};
 use tracing_subscriber;
+use utoipa::OpenApi;
+use utoipa_swagger_ui::SwaggerUi;
 
 mod database;
 mod handlers;
@@ -19,6 +21,64 @@ mod errors;
 use database::CassandraClient;
 use handlers::{nodes, edges, health};
 
+#[derive(OpenApi)]
+#[openapi(
+    paths(
+        health::health_check,
+        nodes::create_node,
+        nodes::get_node,
+        nodes::list_nodes,
+        nodes::delete_node,
+        nodes::get_neighbors,
+        edges::create_edge,
+        edges::get_edge,
+        edges::list_edges,
+        edges::delete_edge,
+        edges::get_outgoing_edges,
+        edges::get_incoming_edges,
+    ),
+    components(
+        schemas(
+            models::Node,
+            models::CreateNodeRequest,
+            models::Edge,
+            models::CreateEdgeRequest,
+            models::GraphResponse<models::Node>,
+            models::GraphResponse<Vec<models::Node>>,
+            models::GraphResponse<models::Edge>,
+            models::GraphResponse<Vec<models::Edge>>,
+            models::GraphResponse<String>,
+            models::GraphResponse<models::NeighborResponse>,
+            models::GraphResponse<models::HealthResponse>,
+            models::NeighborResponse,
+            models::HealthResponse,
+        )
+    ),
+    tags(
+        (name = "health", description = "Health check endpoints"),
+        (name = "nodes", description = "Node management endpoints"),
+        (name = "edges", description = "Edge management endpoints"),
+        (name = "graph", description = "Graph traversal endpoints")
+    ),
+    info(
+        title = "Rust Cassandra Graph API",
+        version = "1.0.0",
+        description = "A high-performance graph database API built with Rust, Axum, and Apache Cassandra",
+        contact(
+            name = "API Support",
+            email = "support@example.com"
+        ),
+        license(
+            name = "MIT",
+            url = "https://opensource.org/licenses/MIT"
+        )
+    ),
+    servers(
+        (url = "http://localhost:3000", description = "Local development server"),
+        (url = "https://api.example.com", description = "Production server")
+    )
+)]
+struct ApiDoc;
 #[derive(Clone)]
 pub struct AppState {
     pub db: Arc<CassandraClient>,
@@ -31,7 +91,7 @@ async fn main() -> anyhow::Result<()> {
         .with_max_level(Level::INFO)
         .init();
 
-    info!("Starting Axum Cassandra Graph API server...");
+    info!("Starting Rust Cassandra Graph API server...");
 
     // Initialize Cassandra connection
     let cassandra_client = CassandraClient::new().await?;
@@ -64,12 +124,19 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/nodes/:id/outgoing", get(edges::get_outgoing_edges))
         .route("/api/nodes/:id/incoming", get(edges::get_incoming_edges))
         
+        // Swagger UI
+        .merge(
+            SwaggerUi::new("/swagger-ui")
+                .url("/api-docs/openapi.json", ApiDoc::openapi())
+        )
+
         .layer(CorsLayer::permissive())
         .with_state(app_state);
 
     // Run the server
     let listener = TcpListener::bind("0.0.0.0:3000").await?;
     info!("Server running on http://0.0.0.0:3000");
+    info!("Swagger UI available at http://0.0.0.0:3000/swagger-ui");
     
     axum::serve(listener, app).await?;
 

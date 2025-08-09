@@ -1,5 +1,5 @@
 [package]
-name = "axum-cassandra-graph"
+name = "rust-cassandra-graph"
 version = "0.1.0"
 edition = "2021"
 
@@ -18,7 +18,7 @@ serde_json = "1.0"
 uuid = { version = "1.0", features = ["v4", "serde"] }
 
 # Cassandra driver
-cassandra-cpp = "2.0"
+scylla = "0.8"
 # Alternative: cdrs-tokio = "7.0" # More async-friendly option
 
 # Error handling
@@ -34,3 +34,7 @@ chrono = { version = "0.4", features = ["serde"] }
 
 # HTTP client (optional, for health checks)
 reqwest = { version = "0.11", features = ["json"] }
+
+# OpenAPI/Swagger documentation
+utoipa = { version = "4.1", features = ["axum_extras", "chrono", "uuid"] }
+utoipa-swagger-ui = { version = "5.0", features = ["axum"] }

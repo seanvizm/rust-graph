@@ -1,0 +1,24 @@
+# Rust build
+/target/
+**/*.rs.bk
+
+# IDE/editor
+/.vscode/
+/.idea/
+/*.swp
+*.sublime-workspace
+*.sublime-project
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Docker
+docker-compose.override.yml
+
+# Misc
+node_modules/
+.env

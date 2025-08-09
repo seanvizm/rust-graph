@@ -3,6 +3,7 @@ use axum::{
     response::Json,
 };
 use chrono::Utc;
+use utoipa;
 
 use crate::{
     models::{HealthResponse, GraphResponse},
@@ -10,17 +11,27 @@ use crate::{
     AppState,
 };
 
+/// Check the health status of the API and database connection
+#[utoipa::path(
+    get,
+    path = "/health",
+    tag = "health",
+    responses(
+        (status = 200, description = "Health check successful", body = GraphResponse<HealthResponse>),
+        (status = 500, description = "Health check failed")
+    )
+)]
 pub async fn health_check(
     State(state): State<AppState>,
 ) -> ApiResult<Json<GraphResponse<HealthResponse>>> {
-    // Try to perform a simple query to check database connectivity
-    let database_status = match state.db.list_nodes().await {
+    // Try to perform a health check query to verify database connectivity
+    let database_status = match state.db.health_check().await {
         Ok(_) => "connected",
         Err(_) => "disconnected",
     };
 
     let health = HealthResponse {
-        status: "healthy".to_string(),
+        status: if database_status == "connected" { "healthy" } else { "unhealthy" }.to_string(),
         timestamp: Utc::now(),
         database: database_status.to_string(),
     };

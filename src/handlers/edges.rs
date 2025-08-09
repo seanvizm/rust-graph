@@ -1,11 +1,11 @@
 use axum::{
     extract::{Path, Query, State},
-    http::StatusCode,
+    // http::StatusCode,
     response::Json,
 };
 use uuid::Uuid;
 use chrono::Utc;
-use std::collections::HashMap;
+// use std::collections::HashMap;
 use serde::Deserialize;
 
 use crate::{
@@ -19,6 +19,19 @@ pub struct EdgeQuery {
     relationship_type: Option<String>,
 }
 
+/// Create a new edge between two nodes
+#[utoipa::path(
+    post,
+    path = "/api/edges",
+    tag = "edges",
+    request_body = CreateEdgeRequest,
+    responses(
+        (status = 201, description = "Edge created successfully", body = GraphResponse<Edge>),
+        (status = 400, description = "Bad request - validation failed or edge already exists"),
+        (status = 404, description = "One or both nodes not found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn create_edge(
     State(state): State<AppState>,
     Json(payload): Json<CreateEdgeRequest>,
@@ -60,6 +73,23 @@ pub async fn create_edge(
     Ok(Json(GraphResponse::success(edge)))
 }
 
+/// Get an edge between two nodes by relationship type
+#[utoipa::path(
+    get,
+    path = "/api/edges/{from_id}/{to_id}",
+    tag = "edges",
+    params(
+        ("from_id" = Uuid, Path, description = "Source node UUID"),
+        ("to_id" = Uuid, Path, description = "Target node UUID"),
+        ("relationship_type" = String, Query, description = "Type of relationship")
+    ),
+    responses(
+        (status = 200, description = "Edge found", body = GraphResponse<Edge>),
+        (status = 400, description = "Bad request - missing relationship_type parameter"),
+        (status = 404, description = "Edge not found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn get_edge(
     State(state): State<AppState>,
     Path((from_id, to_id)): Path<(Uuid, Uuid)>,
@@ -77,6 +107,16 @@ pub async fn get_edge(
     }
 }
 
+/// List all edges in the graph
+#[utoipa::path(
+    get,
+    path = "/api/edges",
+    tag = "edges",
+    responses(
+        (status = 200, description = "List of edges", body = GraphResponse<Vec<Edge>>),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn list_edges(
     State(state): State<AppState>,
 ) -> ApiResult<Json<GraphResponse<Vec<Edge>>>> {
@@ -93,6 +133,23 @@ pub async fn list_edges(
     Ok(Json(GraphResponse::success(all_edges)))
 }
 
+/// Delete an edge between two nodes
+#[utoipa::path(
+    delete,
+    path = "/api/edges/{from_id}/{to_id}",
+    tag = "edges",
+    params(
+        ("from_id" = Uuid, Path, description = "Source node UUID"),
+        ("to_id" = Uuid, Path, description = "Target node UUID"),
+        ("relationship_type" = String, Query, description = "Type of relationship")
+    ),
+    responses(
+        (status = 200, description = "Edge deleted successfully", body = GraphResponse<String>),
+        (status = 400, description = "Bad request - missing relationship_type parameter"),
+        (status = 404, description = "Edge not found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn delete_edge(
     State(state): State<AppState>,
     Path((from_id, to_id)): Path<(Uuid, Uuid)>,
@@ -117,6 +174,20 @@ pub async fn delete_edge(
     ))))
 }
 
+/// Get all outgoing edges from a node
+#[utoipa::path(
+    get,
+    path = "/api/nodes/{id}/outgoing",
+    tag = "graph",
+    params(
+        ("id" = Uuid, Path, description = "Node UUID")
+    ),
+    responses(
+        (status = 200, description = "List of outgoing edges", body = GraphResponse<Vec<Edge>>),
+        (status = 404, description = "Node not found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn get_outgoing_edges(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -130,6 +201,20 @@ pub async fn get_outgoing_edges(
     Ok(Json(GraphResponse::success(edges)))
 }
 
+/// Get all incoming edges to a node
+#[utoipa::path(
+    get,
+    path = "/api/nodes/{id}/incoming",
+    tag = "graph",
+    params(
+        ("id" = Uuid, Path, description = "Node UUID")
+    ),
+    responses(
+        (status = 200, description = "List of incoming edges", body = GraphResponse<Vec<Edge>>),
+        (status = 404, description = "Node not found"),
+        (status = 500, description = "Internal server error")
+    )
+)]
 pub async fn get_incoming_edges(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,

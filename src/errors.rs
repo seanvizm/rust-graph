@@ -8,8 +8,11 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum DatabaseError {
-    #[error("Cassandra error: {0}")]
-    CassandraError(#[from] cassandra_cpp::Error),
+    #[error("Scylla query error: {0}")]
+    ScyllaQueryError(#[from] scylla::transport::errors::QueryError),
+    
+    #[error("Scylla session error: {0}")]
+    ScyllaSessionError(#[from] scylla::transport::errors::NewSessionError),
     
     #[error("JSON serialization error: {0}")]
     JsonError(#[from] serde_json::Error),
@@ -38,8 +41,8 @@ pub enum ApiError {
     #[error("Bad request: {0}")]
     BadRequest(String),
     
-    #[error("Internal server error: {0}")]
-    InternalError(String),
+    // #[error("Internal server error: {0}")]
+    // InternalError(String),
     
     #[error("Validation error: {0}")]
     ValidationError(String),
@@ -47,18 +50,18 @@ pub enum ApiError {
 
 impl IntoResponse for ApiError {
     fn into_response(self) -> Response {
-        let (status, error_message) = match self {
+        let (status, error_message): (StatusCode, String) = match self {
             ApiError::Database(err) => {
                 tracing::error!("Database error: {}", err);
-                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
+                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_string())
             }
-            ApiError::NotFound(msg) => (StatusCode::NOT_FOUND, msg.as_str()),
-            ApiError::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg.as_str()),
-            ApiError::InternalError(msg) => {
-                tracing::error!("Internal error: {}", msg);
-                (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error")
-            }
-            ApiError::ValidationError(msg) => (StatusCode::BAD_REQUEST, msg.as_str()),
+            ApiError::NotFound(msg) => (StatusCode::NOT_FOUND, msg.to_string()),
+            ApiError::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg.to_string()),
+            // ApiError::InternalError(msg) => {
+            //     tracing::error!("Internal error: {}", msg.to_string());
+            //     (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_string())
+            // }
+            ApiError::ValidationError(msg) => (StatusCode::BAD_REQUEST, msg.to_string()),
         };
 
         let body = Json(json!({

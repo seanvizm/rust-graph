@@ -1,6 +1,6 @@
 # Rust Cassandra Graph API
 
-A high-performance graph database API built with Rust, Axum, and Apache Cassandra. This project provides a RESTful API for managing graph data with nodes and edges.
+A high-performance graph database API built with Rust, Axum, and Apache Cassandra. This project provides a RESTful API for managing graph data with nodes and edges, complete with interactive Swagger documentation.
 
 ## Features
 
@@ -11,6 +11,12 @@ A high-performance graph database API built with Rust, Axum, and Apache Cassandr
 - **Docker Support**: Easy development setup with Docker Compose
 - **Health Monitoring**: Built-in health check endpoints
 - **Error Handling**: Comprehensive error handling with proper HTTP status codes
+
+Quick Links
+
+API Documentation: http://localhost:3000/swagger-ui (when server is running)
+OpenAPI Spec: http://localhost:3000/api-docs/openapi.json
+Health Check: http://localhost:3000/health
 
 ## Project Structure
 
@@ -66,13 +72,15 @@ src/
 - `GET /api/nodes/{id}` - Get a node by ID
 - `GET /api/nodes` - List all nodes
 - `DELETE /api/nodes/{id}` - Delete a node and its edges
-- `GET /api/nodes/{id}/neighbors` - Get all neighboring nodes
 
 ### Edge Operations
 - `POST /api/edges` - Create a new edge
 - `GET /api/edges/{from_id}/{to_id}?relationship_type={type}` - Get an edge
 - `GET /api/edges` - List all edges
 - `DELETE /api/edges/{from_id}/{to_id}?relationship_type={type}` - Delete an edge
+
+### Graph Operations
+- `GET /api/nodes/{id}/neighbors` - Get all neighboring nodes
 - `GET /api/nodes/{id}/outgoing` - Get outgoing edges from a node
 - `GET /api/nodes/{id}/incoming` - Get incoming edges to a node
 
@@ -84,7 +92,7 @@ src/
 
 ### 1. Clone and Setup
 ```bash
-git clone <repository>
+git clone https://github.com/seanvizm/rust-graph.git
 cd rust-graph
 cp .env.example .env
 ```
@@ -101,7 +109,7 @@ Wait for Cassandra to be ready (check with `docker-compose logs cassandra`).
 cargo run
 ```
 
-The API will be available at `http://localhost:3000`.
+The API will be available at `http://localhost:3000`. The Swagger UI will be available at `http://localhost:3000/swagger-ui`.
 
 ### 4. Optional: Start Cassandra Web UI
 ```bash
@@ -111,6 +119,7 @@ docker-compose up -d cassandra-web
 Access the web UI at `http://localhost:3001`.
 
 ## Example Usage
+You can test all these endpoints interactively using the Swagger UI at `http://localhost:3000/swagger-ui`, or use curl commands as shown below:
 
 ### Create Nodes
 ```bash
@@ -120,8 +129,8 @@ curl -X POST http://localhost:3000/api/nodes \
   -d '{
     "label": "Person",
     "properties": {
-      "name": "Alice",
-      "age": "30"
+      "name": "Sean VizM",
+      "age": "48"
     }
   }'
 
@@ -131,7 +140,7 @@ curl -X POST http://localhost:3000/api/nodes \
   -d '{
     "label": "Company", 
     "properties": {
-      "name": "TechCorp",
+      "name": "YongTechCorp",
       "industry": "Technology"
     }
   }'
@@ -142,12 +151,12 @@ curl -X POST http://localhost:3000/api/nodes \
 curl -X POST http://localhost:3000/api/edges \
   -H "Content-Type: application/json" \
   -d '{
-    "from_id": "alice-node-uuid",
-    "to_id": "techcorp-node-uuid",
+    "from_id": "seanvizm-node-uuid",
+    "to_id": "yongtechcorp-node-uuid",
     "relationship_type": "WORKS_FOR",
     "properties": {
       "position": "Software Engineer",
-      "start_date": "2023-01-15"
+      "start_date": "2022-02-08"
     }
   }'
 ```

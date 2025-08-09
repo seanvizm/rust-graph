@@ -1,11 +1,11 @@
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    // http::StatusCode,
     response::Json,
 };
 use uuid::Uuid;
 use chrono::Utc;
-use std::collections::HashMap;
+// use std::collections::HashMap;
 
 use crate::{
     models::{Node, CreateNodeRequest, GraphResponse, NeighborResponse},
@@ -13,6 +13,17 @@ use crate::{
     AppState,
 };
 
+#[utoipa::path(
+    post,
+    path = "/api/nodes",
+    request_body = CreateNodeRequest,
+    responses(
+        (status = 201, description = "Node created", body = GraphResponse<Node>),
+        (status = 400, description = "Invalid input", body = GraphResponse<String>),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "nodes"
+)]
 pub async fn create_node(
     State(state): State<AppState>,
     Json(payload): Json<CreateNodeRequest>,
@@ -33,10 +44,19 @@ pub async fn create_node(
 
     state.db.create_node(&node).await?;
 
-    Ok(Json(GraphResponse::success(response)))
-}(GraphResponse::success(node)))
+    Ok(Json(GraphResponse::success(node)))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/nodes/{id}",
+    responses(
+        (status = 200, description = "Node found", body = GraphResponse<Node>),
+        (status = 404, description = "Node not found"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "nodes"
+)]
 pub async fn get_node(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -47,6 +67,15 @@ pub async fn get_node(
     }
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/nodes",
+    responses(
+        (status = 200, description = "List of nodes", body = GraphResponse<Vec<Node>>),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "nodes"
+)]
 pub async fn list_nodes(
     State(state): State<AppState>,
 ) -> ApiResult<Json<GraphResponse<Vec<Node>>>> {
@@ -54,6 +83,19 @@ pub async fn list_nodes(
     Ok(Json(GraphResponse::success(nodes)))
 }
 
+#[utoipa::path(
+    delete,
+    path = "/api/nodes/{id}",
+    params(
+        ("id" = String, Path, description = "Node ID")
+    ),
+    responses(
+        (status = 200, description = "Node deleted successfully", body = GraphResponse<String>),
+        (status = 404, description = "Node not found"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "nodes"
+)]
 pub async fn delete_node(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
@@ -83,6 +125,19 @@ pub async fn delete_node(
     Ok(Json(GraphResponse::success(format!("Node {} deleted successfully", id))))
 }
 
+#[utoipa::path(
+    get,
+    path = "/api/nodes/{id}/neighbors",
+     params(
+        ("id" = String, Path, description = "Node ID")
+    ),
+    responses(
+        (status = 200, description = "List of neighboring nodes and edges", body = GraphResponse<NeighborResponse>),
+        (status = 404, description = "Node not found"),
+        (status = 500, description = "Internal server error")
+    ),
+    tag = "graph"
+)]
 pub async fn get_neighbors(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
