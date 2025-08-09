@@ -43,15 +43,16 @@ use handlers::{nodes, edges, health};
             models::CreateNodeRequest,
             models::Edge,
             models::CreateEdgeRequest,
-            models::GraphResponse<models::Node>,
-            models::GraphResponse<Vec<models::Node>>,
-            models::GraphResponse<models::Edge>,
-            models::GraphResponse<Vec<models::Edge>>,
-            models::GraphResponse<String>,
-            models::GraphResponse<models::NeighborResponse>,
-            models::GraphResponse<models::HealthResponse>,
+            models::NodeResponse,
+            models::NodesResponse,
+            models::EdgeResponse,
+            models::EdgesResponse,
             models::NeighborResponse,
+            models::NeighborResponseWrapper,
             models::HealthResponse,
+            models::HealthResponseWrapper,
+            models::StringResponse,
+            models::ErrorResponse,
         )
     ),
     tags(
@@ -66,7 +67,7 @@ use handlers::{nodes, edges, health};
         description = "A high-performance graph database API built with Rust, Axum, and Apache Cassandra",
         contact(
             name = "API Support",
-            email = "support@example.com"
+            email = "vizmara@gmail.com"
         ),
         license(
             name = "MIT",

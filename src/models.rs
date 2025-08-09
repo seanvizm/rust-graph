@@ -68,7 +68,7 @@ pub struct CreateEdgeRequest {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct GraphResponse<T> {
+pub struct GraphResponse<T: Serialize> {
     /// Indicates if the operation was successful
     pub success: bool,
     /// Response data (present on success)
@@ -77,7 +77,7 @@ pub struct GraphResponse<T> {
     pub message: Option<String>,
 }
 
-impl<T> GraphResponse<T> {
+impl<T: Serialize> GraphResponse<T> {
     pub fn success(data: T) -> Self {
         Self {
             success: true,
@@ -127,3 +127,83 @@ pub struct HealthResponse {
 
 // Add serde_json import for examples
 // use serde_json::json;
+
+// Specific response types for OpenAPI documentation
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct NodeResponse {
+    /// Indicates if the operation was successful
+    pub success: bool,
+    /// Node data (present on success)
+    pub data: Option<Node>,
+    /// Error message (present on failure)
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct NodesResponse {
+    /// Indicates if the operation was successful
+    pub success: bool,
+    /// List of nodes (present on success)
+    pub data: Option<Vec<Node>>,
+    /// Error message (present on failure)
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct EdgeResponse {
+    /// Indicates if the operation was successful
+    pub success: bool,
+    /// Edge data (present on success)
+    pub data: Option<Edge>,
+    /// Error message (present on failure)
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct EdgesResponse {
+    /// Indicates if the operation was successful
+    pub success: bool,
+    /// List of edges (present on success)
+    pub data: Option<Vec<Edge>>,
+    /// Error message (present on failure)
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct NeighborResponseWrapper {
+    /// Indicates if the operation was successful
+    pub success: bool,
+    /// Neighbor data (present on success)
+    pub data: Option<NeighborResponse>,
+    /// Error message (present on failure)
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct HealthResponseWrapper {
+    /// Indicates if the operation was successful
+    pub success: bool,
+    /// Health data (present on success)
+    pub data: Option<HealthResponse>,
+    /// Error message (present on failure)
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct StringResponse {
+    /// Indicates if the operation was successful
+    pub success: bool,
+    /// String message (present on success)
+    pub data: Option<String>,
+    /// Error message (present on failure)
+    pub message: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct ErrorResponse {
+    /// Always false for error responses
+    #[schema(example = "false")]
+    pub success: bool,
+    /// Error message
+    pub error: String,
+}

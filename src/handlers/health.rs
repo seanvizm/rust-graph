@@ -17,8 +17,8 @@ use crate::{
     path = "/health",
     tag = "health",
     responses(
-        (status = 200, description = "Health check successful", body = GraphResponse<HealthResponse>),
-        (status = 500, description = "Health check failed")
+        (status = 200, description = "Health check successful", body = HealthResponseWrapper),
+        (status = 500, description = "Health check failed", body = ErrorResponse)
     )
 )]
 pub async fn health_check(

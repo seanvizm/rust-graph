@@ -13,14 +13,15 @@ use crate::{
     AppState,
 };
 
+// Create a new node
 #[utoipa::path(
     post,
     path = "/api/nodes",
     request_body = CreateNodeRequest,
     responses(
-        (status = 201, description = "Node created", body = GraphResponse<Node>),
-        (status = 400, description = "Invalid input", body = GraphResponse<String>),
-        (status = 500, description = "Internal server error")
+        (status = 201, description = "Node created", body = NodeResponse),
+        (status = 400, description = "Invalid input", body = ErrorResponse),
+        (status = 500, description = "Internal server error",body = ErrorResponse)
     ),
     tag = "nodes"
 )]
@@ -47,13 +48,14 @@ pub async fn create_node(
     Ok(Json(GraphResponse::success(node)))
 }
 
+// Get a node by ID
 #[utoipa::path(
     get,
     path = "/api/nodes/{id}",
     responses(
-        (status = 200, description = "Node found", body = GraphResponse<Node>),
-        (status = 404, description = "Node not found"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Node found", body = NodeResponse),
+        (status = 404, description = "Node not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     ),
     tag = "nodes"
 )]
@@ -67,12 +69,13 @@ pub async fn get_node(
     }
 }
 
+// List all nodes
 #[utoipa::path(
     get,
     path = "/api/nodes",
     responses(
-        (status = 200, description = "List of nodes", body = GraphResponse<Vec<Node>>),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of nodes", body = NodesResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     ),
     tag = "nodes"
 )]
@@ -83,6 +86,7 @@ pub async fn list_nodes(
     Ok(Json(GraphResponse::success(nodes)))
 }
 
+// Delete a node by ID
 #[utoipa::path(
     delete,
     path = "/api/nodes/{id}",
@@ -90,9 +94,9 @@ pub async fn list_nodes(
         ("id" = String, Path, description = "Node ID")
     ),
     responses(
-        (status = 200, description = "Node deleted successfully", body = GraphResponse<String>),
-        (status = 404, description = "Node not found"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Node deleted successfully", body = StringResponse),
+        (status = 404, description = "Node not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     ),
     tag = "nodes"
 )]
@@ -132,9 +136,9 @@ pub async fn delete_node(
         ("id" = String, Path, description = "Node ID")
     ),
     responses(
-        (status = 200, description = "List of neighboring nodes and edges", body = GraphResponse<NeighborResponse>),
-        (status = 404, description = "Node not found"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of neighboring nodes and edges", body = NeighborResponseWrapper),
+        (status = 404, description = "Node not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     ),
     tag = "graph"
 )]

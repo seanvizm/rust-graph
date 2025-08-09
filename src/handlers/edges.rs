@@ -26,10 +26,10 @@ pub struct EdgeQuery {
     tag = "edges",
     request_body = CreateEdgeRequest,
     responses(
-        (status = 201, description = "Edge created successfully", body = GraphResponse<Edge>),
-        (status = 400, description = "Bad request - validation failed or edge already exists"),
-        (status = 404, description = "One or both nodes not found"),
-        (status = 500, description = "Internal server error")
+        (status = 201, description = "Edge created successfully", body = EdgeResponse),
+        (status = 400, description = "Bad request - validation failed or edge already exists", body = ErrorResponse),
+        (status = 404, description = "One or both nodes not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     )
 )]
 pub async fn create_edge(
@@ -84,10 +84,10 @@ pub async fn create_edge(
         ("relationship_type" = String, Query, description = "Type of relationship")
     ),
     responses(
-        (status = 200, description = "Edge found", body = GraphResponse<Edge>),
-        (status = 400, description = "Bad request - missing relationship_type parameter"),
-        (status = 404, description = "Edge not found"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Edge found", body = EdgeResponse),
+        (status = 400, description = "Bad request - missing relationship_type parameter", body = ErrorResponse),
+        (status = 404, description = "Edge not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     )
 )]
 pub async fn get_edge(
@@ -113,8 +113,8 @@ pub async fn get_edge(
     path = "/api/edges",
     tag = "edges",
     responses(
-        (status = 200, description = "List of edges", body = GraphResponse<Vec<Edge>>),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of edges", body = EdgesResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     )
 )]
 pub async fn list_edges(
@@ -144,10 +144,10 @@ pub async fn list_edges(
         ("relationship_type" = String, Query, description = "Type of relationship")
     ),
     responses(
-        (status = 200, description = "Edge deleted successfully", body = GraphResponse<String>),
-        (status = 400, description = "Bad request - missing relationship_type parameter"),
-        (status = 404, description = "Edge not found"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "Edge deleted successfully", body = StringResponse),
+        (status = 400, description = "Bad request - missing relationship_type parameter", body = ErrorResponse),
+        (status = 404, description = "Edge not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     )
 )]
 pub async fn delete_edge(
@@ -183,9 +183,9 @@ pub async fn delete_edge(
         ("id" = Uuid, Path, description = "Node UUID")
     ),
     responses(
-        (status = 200, description = "List of outgoing edges", body = GraphResponse<Vec<Edge>>),
-        (status = 404, description = "Node not found"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of outgoing edges", body = EdgesResponse),
+        (status = 404, description = "Node not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     )
 )]
 pub async fn get_outgoing_edges(
@@ -210,9 +210,9 @@ pub async fn get_outgoing_edges(
         ("id" = Uuid, Path, description = "Node UUID")
     ),
     responses(
-        (status = 200, description = "List of incoming edges", body = GraphResponse<Vec<Edge>>),
-        (status = 404, description = "Node not found"),
-        (status = 500, description = "Internal server error")
+        (status = 200, description = "List of incoming edges", body = EdgesResponse),
+        (status = 404, description = "Node not found", body = ErrorResponse),
+        (status = 500, description = "Internal server error", body = ErrorResponse)
     )
 )]
 pub async fn get_incoming_edges(
