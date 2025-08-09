@@ -34,5 +34,18 @@ services:
       cassandra:
         condition: service_healthy
 
+  # rust-app:
+  #   build:
+  #     context: .
+  #     dockerfile: Dockerfile
+  #   container_name: rust-axum-app
+  #   ports:
+  #     - "8080:8080"
+  #   environment:
+  #     - RUST_LOG=info
+  #   depends_on:
+  #     cassandra:
+  #       condition: service_healthy
+
 volumes:
   cassandra_data:
