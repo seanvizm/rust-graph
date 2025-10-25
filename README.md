@@ -105,8 +105,43 @@ docker-compose up -d cassandra
 Wait for Cassandra to be ready (check with `docker-compose logs cassandra`).
 
 ### 3. Run the Application
+
+#### Quick Development Mode (Recommended)
+Use the included development script that automatically sets everything up:
+
+```bash
+./dev.sh
+```
+
+This script will:
+- Check and install `cargo-watch` if needed
+- Start Cassandra if not already running
+- Run the server with hot reload enabled
+- Automatically rebuild and restart on file changes
+
+#### Standard Run
 ```bash
 cargo run
+```
+
+#### Manual Development with Hot Reload
+For development, you can use `cargo-watch` to automatically rebuild and restart the server when files change:
+
+```bash
+# Install cargo-watch (one-time setup)
+cargo install cargo-watch
+
+# Run with hot reload
+cargo watch -x run
+```
+
+Or with more detailed output:
+```bash
+# Watch and clear screen between runs
+cargo watch -c -x run
+
+# Watch specific files and run tests before starting
+cargo watch -x test -x run
 ```
 
 The API will be available at `http://localhost:3000`. The Swagger UI will be available at `http://localhost:3000/swagger-ui`.
@@ -230,6 +265,31 @@ Environment variables (see `.env.example`):
 8. **SSL/TLS**: Enable SSL for Cassandra connections in production
 
 ## Development
+
+### Hot Reload with cargo-watch
+
+The project supports hot reload for faster development. When you change any Rust source files, the application will automatically rebuild and restart.
+
+```bash
+# Basic hot reload - watches for changes and reruns
+cargo watch -x run
+
+# Clear screen on reload for cleaner output
+cargo watch -c -x run
+
+# Run tests before restarting (recommended)
+cargo watch -x test -x run
+
+# Watch specific files or ignore certain paths
+cargo watch -w src -x run
+cargo watch -i "*.md" -x run
+```
+
+**Tips:**
+- The `-c` flag clears the terminal before each run
+- The `-x` flag specifies commands to run (can chain multiple)
+- Changes to `Cargo.toml` will also trigger a reload
+- Use `Ctrl+C` to stop the watcher
 
 ### Running Tests
 ```bash
