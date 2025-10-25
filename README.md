@@ -8,6 +8,8 @@ A high-performance graph database API built with Rust, Axum, and Apache Cassandr
 - **Scalable**: Uses Apache Cassandra for horizontal scalability
 - **Graph Data Model**: Support for nodes with properties and typed relationships (edges)
 - **RESTful API**: Clean HTTP endpoints for all graph operations
+- **API Authentication**: Built-in API key authentication for secure access
+- **Interactive Swagger UI**: Test endpoints directly in browser with authentication support
 - **Docker Support**: Easy development setup with Docker Compose
 - **Health Monitoring**: Built-in health check endpoints
 - **Error Handling**: Comprehensive error handling with proper HTTP status codes
@@ -26,6 +28,7 @@ src/
 ├── models.rs            # Data models and request/response types
 ├── database.rs          # Cassandra client and database operations
 ├── errors.rs            # Error types and handling
+├── auth.rs              # Authentication middleware
 └── handlers/            # HTTP request handlers
     ├── mod.rs
     ├── nodes.rs         # Node CRUD operations
@@ -64,25 +67,27 @@ src/
 
 ## API Endpoints
 
+**Note**: All API endpoints (except `/health` and Swagger UI) require authentication. See [Authentication](#authentication) section below.
+
 ### Health Check
-- `GET /health` - Check API and database health
+- `GET /health` - Check API and database health (No auth required)
 
 ### Node Operations
-- `POST /api/nodes` - Create a new node
-- `GET /api/nodes/{id}` - Get a node by ID
-- `GET /api/nodes` - List all nodes
-- `DELETE /api/nodes/{id}` - Delete a node and its edges
+- `POST /api/nodes` - Create a new node (Auth required)
+- `GET /api/nodes/{id}` - Get a node by ID (Auth required)
+- `GET /api/nodes` - List all nodes (Auth required)
+- `DELETE /api/nodes/{id}` - Delete a node and its edges (Auth required)
 
 ### Edge Operations
-- `POST /api/edges` - Create a new edge
-- `GET /api/edges/{from_id}/{to_id}?relationship_type={type}` - Get an edge
-- `GET /api/edges` - List all edges
-- `DELETE /api/edges/{from_id}/{to_id}?relationship_type={type}` - Delete an edge
+- `POST /api/edges` - Create a new edge (Auth required)
+- `GET /api/edges/{from_id}/{to_id}?relationship_type={type}` - Get an edge (Auth required)
+- `GET /api/edges` - List all edges (Auth required)
+- `DELETE /api/edges/{from_id}/{to_id}?relationship_type={type}` - Delete an edge (Auth required)
 
 ### Graph Operations
-- `GET /api/nodes/{id}/neighbors` - Get all neighboring nodes
-- `GET /api/nodes/{id}/outgoing` - Get outgoing edges from a node
-- `GET /api/nodes/{id}/incoming` - Get incoming edges to a node
+- `GET /api/nodes/{id}/neighbors` - Get all neighboring nodes (Auth required)
+- `GET /api/nodes/{id}/outgoing` - Get outgoing edges from a node (Auth required)
+- `GET /api/nodes/{id}/incoming` - Get incoming edges to a node (Auth required)
 
 ## Quick Start
 
@@ -95,6 +100,17 @@ src/
 git clone https://github.com/seanvizm/rust-graph.git
 cd rust-graph
 cp .env.example .env
+```
+
+**Important**: Edit `.env` and set a secure API key:
+```bash
+# Change this to a secure random value!
+API_KEY=your-secret-api-key-here
+```
+
+You can generate a secure key with:
+```bash
+openssl rand -hex 32
 ```
 
 ### 2. Start Cassandra
@@ -144,7 +160,12 @@ cargo watch -c -x run
 cargo watch -x test -x run
 ```
 
-The API will be available at `http://localhost:3000`. The Swagger UI will be available at `http://localhost:3000/swagger-ui`.
+The API will be available at `http://localhost:3000`. 
+
+The Swagger UI will be available at `http://localhost:3000/swagger-ui` where you can:
+- View all API endpoints and schemas
+- Test endpoints interactively with authentication
+- Click the **Authorize** button to enter your API key
 
 ### 4. Optional: Start Cassandra Web UI
 ```bash
@@ -153,14 +174,88 @@ docker-compose up -d cassandra-web
 
 Access the web UI at `http://localhost:3001`.
 
+## Authentication
+
+The API uses API key authentication to secure endpoints. All API endpoints (except `/health` and Swagger UI) require a valid API key.
+
+### Configuration
+
+Set your API key in the `.env` file:
+
+```bash
+# Single API key
+API_KEY=your-secret-api-key-here
+
+# Optional: Admin secret for admin-level operations
+API_SECRET=your-secret-api-secret-here
+
+# Optional: Multiple API keys (comma-separated)
+API_KEYS=key1,key2,key3
+```
+
+**Important**: Change these to secure random values in production!
+
+### Using API Keys
+
+Include your API key in requests using one of these methods:
+
+#### Method 1: X-API-Key Header (Recommended)
+```bash
+curl -X GET http://localhost:3000/api/nodes \
+  -H "X-API-Key: your-secret-api-key-here"
+```
+
+#### Method 2: Authorization Bearer Token
+```bash
+curl -X GET http://localhost:3000/api/nodes \
+  -H "Authorization: Bearer your-secret-api-key-here"
+```
+
+#### Method 3: Swagger UI (Interactive Testing)
+
+1. Open Swagger UI at `http://localhost:3000/swagger-ui`
+2. Click the **Authorize** button (lock icon) at the top right
+3. Enter your API key in either:
+   - **api_key** field (for X-API-Key header), or
+   - **bearer_auth** field (for Bearer token)
+4. Click **Authorize**, then **Close**
+5. All subsequent requests from Swagger UI will include your API key
+
+This allows you to test all endpoints interactively without manually adding headers!
+
+### Authentication Responses
+
+**Success**: Request proceeds normally with 200/201 status
+
+**Missing API Key**:
+```json
+{
+  "success": false,
+  "error": "Missing API key. Provide 'X-API-Key' header or 'Authorization: Bearer <token>' header"
+}
+```
+Status: `401 Unauthorized`
+
+**Invalid API Key**:
+```json
+{
+  "success": false,
+  "error": "Invalid API key"
+}
+```
+Status: `401 Unauthorized`
+
 ## Example Usage
 You can test all these endpoints interactively using the Swagger UI at `http://localhost:3000/swagger-ui`, or use curl commands as shown below:
+
+**Note**: All examples below require authentication. Add `-H "X-API-Key: your-secret-api-key-here"` to each curl command.
 
 ### Create Nodes
 ```bash
 # Create a person node
 curl -X POST http://localhost:3000/api/nodes \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: your-secret-api-key-here" \
   -d '{
     "label": "Person",
     "properties": {
@@ -172,6 +267,7 @@ curl -X POST http://localhost:3000/api/nodes \
 # Create a company node
 curl -X POST http://localhost:3000/api/nodes \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: your-secret-api-key-here" \
   -d '{
     "label": "Company", 
     "properties": {
@@ -185,6 +281,7 @@ curl -X POST http://localhost:3000/api/nodes \
 ```bash
 curl -X POST http://localhost:3000/api/edges \
   -H "Content-Type: application/json" \
+  -H "X-API-Key: your-secret-api-key-here" \
   -d '{
     "from_id": "seanvizm-node-uuid",
     "to_id": "yongtechcorp-node-uuid",
@@ -199,13 +296,16 @@ curl -X POST http://localhost:3000/api/edges \
 ### Query Graph
 ```bash
 # Get a node's neighbors
-curl http://localhost:3000/api/nodes/{node-id}/neighbors
+curl http://localhost:3000/api/nodes/{node-id}/neighbors \
+  -H "X-API-Key: your-secret-api-key-here"
 
 # Get outgoing edges
-curl http://localhost:3000/api/nodes/{node-id}/outgoing
+curl http://localhost:3000/api/nodes/{node-id}/outgoing \
+  -H "X-API-Key: your-secret-api-key-here"
 
 # Get incoming edges
-curl http://localhost:3000/api/nodes/{node-id}/incoming
+curl http://localhost:3000/api/nodes/{node-id}/incoming \
+  -H "X-API-Key: your-secret-api-key-here"
 ```
 
 ## Database Schema
@@ -246,16 +346,30 @@ CREATE INDEX edges_relationship_type_idx ON edges (relationship_type);
 
 ## Configuration
 
-Environment variables (see `.env.example`):
+Environment variables (see `.env` file):
 
-- `CASSANDRA_CONTACT_POINTS`: Cassandra cluster contact points
+**Cassandra Configuration:**
+- `CASSANDRA_CONTACT_POINTS`: Cassandra cluster contact points (default: 127.0.0.1:9042)
+
+**Server Configuration:**
 - `SERVER_PORT`: API server port (default: 3000)
 - `SERVER_HOST`: API server host (default: 0.0.0.0)
 - `RUST_LOG`: Logging level (default: info)
 
+**Authentication Configuration:**
+- `API_KEY`: Primary API key for authentication (required)
+- `API_SECRET`: Admin-level secret for privileged operations (optional)
+- `API_KEYS`: Comma-separated list of valid API keys for multi-client support (optional)
+
+**Important**: Always use strong, randomly generated keys in production!
+
 ## Production Considerations
 
-1. **Security**: Add authentication/authorization middleware
+1. **Security**: 
+   - ✅ API key authentication is implemented
+   - Use strong, randomly generated API keys
+   - Consider implementing JWT tokens for more advanced auth
+   - Enable HTTPS/TLS for all connections
 2. **Rate Limiting**: Implement rate limiting for API endpoints
 3. **Monitoring**: Add metrics and monitoring (Prometheus, Grafana)
 4. **Caching**: Consider adding Redis for frequently accessed data
@@ -263,6 +377,8 @@ Environment variables (see `.env.example`):
 6. **Pagination**: Add pagination for list endpoints
 7. **Validation**: Enhanced input validation and sanitization
 8. **SSL/TLS**: Enable SSL for Cassandra connections in production
+9. **Key Rotation**: Implement API key rotation strategy
+10. **Logging**: Enhanced security logging for authentication attempts
 
 ## Development
 
@@ -295,6 +411,24 @@ cargo watch -i "*.md" -x run
 ```bash
 cargo test
 ```
+
+### Testing Authentication
+A test script is provided to verify authentication is working correctly:
+
+```bash
+# Run with default API key from .env
+./test-auth.sh
+
+# Run with custom API key
+API_KEY=your-custom-key ./test-auth.sh
+```
+
+This script tests:
+- Health check endpoint (no auth required)
+- Rejected requests without API key
+- Rejected requests with invalid API key
+- Successful requests with valid API key
+- Both X-API-Key and Bearer token authentication methods
 
 ### Code Formatting
 ```bash

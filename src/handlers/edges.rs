@@ -28,8 +28,13 @@ pub struct EdgeQuery {
     responses(
         (status = 201, description = "Edge created successfully", body = EdgeResponse),
         (status = 400, description = "Bad request - validation failed or edge already exists", body = ErrorResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 404, description = "One or both nodes not found", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
+    ),
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
     )
 )]
 pub async fn create_edge(
@@ -86,8 +91,13 @@ pub async fn create_edge(
     responses(
         (status = 200, description = "Edge found", body = EdgeResponse),
         (status = 400, description = "Bad request - missing relationship_type parameter", body = ErrorResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 404, description = "Edge not found", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
+    ),
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
     )
 )]
 pub async fn get_edge(
@@ -114,7 +124,12 @@ pub async fn get_edge(
     tag = "edges",
     responses(
         (status = 200, description = "List of edges", body = EdgesResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
+    ),
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
     )
 )]
 pub async fn list_edges(
@@ -146,8 +161,13 @@ pub async fn list_edges(
     responses(
         (status = 200, description = "Edge deleted successfully", body = StringResponse),
         (status = 400, description = "Bad request - missing relationship_type parameter", body = ErrorResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 404, description = "Edge not found", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
+    ),
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
     )
 )]
 pub async fn delete_edge(
@@ -184,8 +204,13 @@ pub async fn delete_edge(
     ),
     responses(
         (status = 200, description = "List of outgoing edges", body = EdgesResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 404, description = "Node not found", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
+    ),
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
     )
 )]
 pub async fn get_outgoing_edges(
@@ -211,8 +236,13 @@ pub async fn get_outgoing_edges(
     ),
     responses(
         (status = 200, description = "List of incoming edges", body = EdgesResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 404, description = "Node not found", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
+    ),
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
     )
 )]
 pub async fn get_incoming_edges(

@@ -41,6 +41,10 @@ pub enum ApiError {
     #[error("Bad request: {0}")]
     BadRequest(String),
     
+    #[error("Unauthorized: {0}")]
+    #[allow(dead_code)]
+    Unauthorized(String),
+    
     // #[error("Internal server error: {0}")]
     // InternalError(String),
     
@@ -57,6 +61,7 @@ impl IntoResponse for ApiError {
             }
             ApiError::NotFound(msg) => (StatusCode::NOT_FOUND, msg.to_string()),
             ApiError::BadRequest(msg) => (StatusCode::BAD_REQUEST, msg.to_string()),
+            ApiError::Unauthorized(msg) => (StatusCode::UNAUTHORIZED, msg.to_string()),
             // ApiError::InternalError(msg) => {
             //     tracing::error!("Internal error: {}", msg.to_string());
             //     (StatusCode::INTERNAL_SERVER_ERROR, "Internal server error".to_string())

@@ -4,6 +4,7 @@ use axum::{
     // response::Json,
     routing::{get, post, delete},
     Router,
+    middleware,
 };
 use std::sync::Arc;
 use tokio::net::TcpListener;
@@ -17,9 +18,11 @@ mod database;
 mod handlers;
 mod models;
 mod errors;
+mod auth;
 
 use database::CassandraClient;
 use handlers::{nodes, edges, health};
+use auth::auth_middleware;
 
 #[derive(OpenApi)]
 #[openapi(
@@ -77,9 +80,38 @@ use handlers::{nodes, edges, health};
     servers(
         (url = "http://localhost:3000", description = "Local development server"),
         (url = "https://api.example.com", description = "Production server")
-    )
+    ),
+    modifiers(&SecurityAddon)
 )]
 struct ApiDoc;
+
+struct SecurityAddon;
+
+impl utoipa::Modify for SecurityAddon {
+    fn modify(&self, openapi: &mut utoipa::openapi::OpenApi) {
+        use utoipa::openapi::security::{ApiKey, ApiKeyValue, SecurityScheme, HttpAuthScheme, HttpBuilder};
+        
+        if let Some(components) = openapi.components.as_mut() {
+            // Add API Key security scheme (X-API-Key header)
+            components.add_security_scheme(
+                "api_key",
+                SecurityScheme::ApiKey(ApiKey::Header(ApiKeyValue::new("X-API-Key"))),
+            );
+            
+            // Add Bearer token security scheme
+            components.add_security_scheme(
+                "bearer_auth",
+                SecurityScheme::Http(
+                    HttpBuilder::new()
+                        .scheme(HttpAuthScheme::Bearer)
+                        .bearer_format("API Key")
+                        .build()
+                ),
+            );
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct AppState {
     pub db: Arc<CassandraClient>,
@@ -104,10 +136,8 @@ async fn main() -> anyhow::Result<()> {
         db: Arc::new(cassandra_client),
     };
 
-    // Build our application with routes
-    let app = Router::new()
-        .route("/health", get(health::health_check))
-        
+    // Protected API routes (require authentication)
+    let protected_routes = Router::new()
         // Node routes
         .route("/api/nodes", post(nodes::create_node))
         .route("/api/nodes/:id", get(nodes::get_node))
@@ -124,8 +154,15 @@ async fn main() -> anyhow::Result<()> {
         .route("/api/nodes/:id/neighbors", get(nodes::get_neighbors))
         .route("/api/nodes/:id/outgoing", get(edges::get_outgoing_edges))
         .route("/api/nodes/:id/incoming", get(edges::get_incoming_edges))
+        .layer(middleware::from_fn(auth_middleware))
+        .with_state(app_state.clone());
+
+    // Build our application with routes
+    let app = Router::new()
+        .route("/health", get(health::health_check))
+        .merge(protected_routes)
         
-        // Swagger UI
+        // Swagger UI (public, no auth required)
         .merge(
             SwaggerUi::new("/swagger-ui")
                 .url("/api-docs/openapi.json", ApiDoc::openapi())

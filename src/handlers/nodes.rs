@@ -21,9 +21,14 @@ use crate::{
     responses(
         (status = 201, description = "Node created", body = NodeResponse),
         (status = 400, description = "Invalid input", body = ErrorResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 500, description = "Internal server error",body = ErrorResponse)
     ),
-    tag = "nodes"
+    tag = "nodes",
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
+    )
 )]
 pub async fn create_node(
     State(state): State<AppState>,
@@ -54,10 +59,15 @@ pub async fn create_node(
     path = "/api/nodes/{id}",
     responses(
         (status = 200, description = "Node found", body = NodeResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 404, description = "Node not found", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
     ),
-    tag = "nodes"
+    tag = "nodes",
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
+    )
 )]
 pub async fn get_node(
     State(state): State<AppState>,
@@ -75,9 +85,14 @@ pub async fn get_node(
     path = "/api/nodes",
     responses(
         (status = 200, description = "List of nodes", body = NodesResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
     ),
-    tag = "nodes"
+    tag = "nodes",
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
+    )
 )]
 pub async fn list_nodes(
     State(state): State<AppState>,
@@ -95,10 +110,15 @@ pub async fn list_nodes(
     ),
     responses(
         (status = 200, description = "Node deleted successfully", body = StringResponse),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 404, description = "Node not found", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
     ),
-    tag = "nodes"
+    tag = "nodes",
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
+    )
 )]
 pub async fn delete_node(
     State(state): State<AppState>,
@@ -137,10 +157,15 @@ pub async fn delete_node(
     ),
     responses(
         (status = 200, description = "List of neighboring nodes and edges", body = NeighborResponseWrapper),
+        (status = 401, description = "Unauthorized - Invalid or missing API key", body = ErrorResponse),
         (status = 404, description = "Node not found", body = ErrorResponse),
         (status = 500, description = "Internal server error", body = ErrorResponse)
     ),
-    tag = "graph"
+    tag = "graph",
+    security(
+        ("api_key" = []),
+        ("bearer_auth" = [])
+    )
 )]
 pub async fn get_neighbors(
     State(state): State<AppState>,
