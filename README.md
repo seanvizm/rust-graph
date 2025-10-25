@@ -440,6 +440,16 @@ cargo fmt
 cargo clippy
 ```
 
+## Contributing
+
+We welcome contributions! Please see our [Contributing Guide](CONTRIBUTING.md) for details on:
+
+- How to set up your development environment
+- Our code style and conventions
+- How to submit pull requests
+- Testing requirements
+- Commit message guidelines
+
 ## License
 
 MIT License - see LICENSE file for details.
