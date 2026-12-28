@@ -1,6 +1,6 @@
 use axum::{
     extract::{Path, Query, State},
-    // http::StatusCode,
+    http::StatusCode,
     response::Json,
 };
 use serde::Deserialize;
@@ -38,7 +38,7 @@ use crate::{
 pub async fn create_node(
     State(state): State<AppState>,
     Json(payload): Json<CreateNodeRequest>,
-) -> ApiResult<Json<GraphResponse<Node>>> {
+) -> ApiResult<(StatusCode, Json<GraphResponse<Node>>)> {
     // Validate input
     if payload.label.trim().is_empty() {
         return Err(ApiError::ValidationError(
@@ -57,7 +57,10 @@ pub async fn create_node(
 
     state.db.create_node(&node).await?;
 
-    Ok(Json(GraphResponse::success(node)))
+    Ok((
+        StatusCode::CREATED,
+        Json(GraphResponse::success(node)),
+    ))
 }
 
 // Get a node by ID

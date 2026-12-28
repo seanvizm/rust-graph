@@ -1,6 +1,6 @@
 use axum::{
     extract::{Path, Query, State},
-    // http::StatusCode,
+    http::StatusCode,
     response::Json,
 };
 use time::OffsetDateTime;
@@ -43,7 +43,7 @@ pub struct EdgeQuery {
 pub async fn create_edge(
     State(state): State<AppState>,
     Json(payload): Json<CreateEdgeRequest>,
-) -> ApiResult<Json<GraphResponse<Edge>>> {
+) -> ApiResult<(StatusCode, Json<GraphResponse<Edge>>)> {
     // Validate input
     if payload.relationship_type.trim().is_empty() {
         return Err(ApiError::ValidationError(
@@ -90,7 +90,10 @@ pub async fn create_edge(
 
     state.db.create_edge(&edge).await?;
 
-    Ok(Json(GraphResponse::success(edge)))
+    Ok((
+        StatusCode::CREATED,
+        Json(GraphResponse::success(edge)),
+    ))
 }
 
 /// Get an edge between two nodes by relationship type

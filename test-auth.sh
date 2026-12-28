@@ -17,6 +17,15 @@ NC='\033[0m' # No Color
 
 echo -e "${BLUE}=== Rust Graph API Authentication Tests ===${NC}\n"
 
+# Fail with a useful message before the individual requests if the API is not
+# listening. Without this check, `set -e` exits during the first quiet curl.
+if ! curl -sS --max-time 3 "$API_URL/health" >/dev/null; then
+    echo -e "${RED}✗ Cannot reach the API at $API_URL. Start the server (for example, with ./dev.sh or cargo run) and try again.${NC}" >&2
+    exit 1
+fi
+echo "API is reachable at $API_URL"
+echo ""
+
 # Test 1: Health check (no auth required)
 echo -e "${BLUE}Test 1: Health Check (No Auth Required)${NC}"
 response=$(curl -s -w "\nHTTP_CODE:%{http_code}" "$API_URL/health")
@@ -98,19 +107,22 @@ body=$(echo "$response" | grep -v "HTTP_CODE")
 if [ "$http_code" = "201" ]; then
     echo -e "${GREEN}✓ Node created with Bearer token (HTTP 201)${NC}"
     echo "$body" | jq '.'
-    
-    # Extract node ID for cleanup
-    NODE_ID=$(echo "$body" | jq -r '.data.id')
-    
-    # Cleanup: Delete the test node
-    echo -e "\n${YELLOW}Cleaning up test node...${NC}"
-    curl -s -X DELETE \
-        -H "X-API-Key: $API_KEY" \
-        "$API_URL/api/nodes/$NODE_ID" > /dev/null
-    echo -e "${GREEN}✓ Test node deleted${NC}"
 else
     echo -e "${RED}✗ Expected 201, got HTTP $http_code${NC}"
     echo "$body"
+fi
+
+# Clean up the node whenever the server created it, including older servers
+# that returned HTTP 200 and would otherwise leave the test node behind.
+if [ "$http_code" = "200" ] || [ "$http_code" = "201" ]; then
+    NODE_ID=$(echo "$body" | jq -r '.data.id')
+    if [ -n "$NODE_ID" ] && [ "$NODE_ID" != "null" ]; then
+        echo -e "\n${YELLOW}Cleaning up test node...${NC}"
+        curl -sS --fail -X DELETE \
+            -H "X-API-Key: $API_KEY" \
+            "$API_URL/api/nodes/$NODE_ID" > /dev/null
+        echo -e "${GREEN}✓ Test node deleted${NC}"
+    fi
 fi
 echo ""
 
