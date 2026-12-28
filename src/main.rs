@@ -18,6 +18,7 @@ mod database;
 mod handlers;
 mod models;
 mod errors;
+mod graph;
 mod auth;
 
 use database::CassandraClient;
@@ -33,6 +34,7 @@ use auth::auth_middleware;
         nodes::list_nodes,
         nodes::delete_node,
         nodes::get_neighbors,
+        nodes::find_path,
         edges::create_edge,
         edges::get_edge,
         edges::list_edges,
@@ -51,6 +53,7 @@ use auth::auth_middleware;
             models::EdgeResponse,
             models::EdgesResponse,
             models::NeighborResponse,
+            models::GraphPathResponse,
             models::NeighborResponseWrapper,
             models::HealthResponse,
             models::HealthResponseWrapper,
@@ -152,6 +155,7 @@ async fn main() -> anyhow::Result<()> {
         
         // Graph traversal routes
         .route("/api/nodes/{id}/neighbors", get(nodes::get_neighbors))
+        .route("/api/nodes/{id}/paths/{target_id}", get(nodes::find_path))
         .route("/api/nodes/{id}/outgoing", get(edges::get_outgoing_edges))
         .route("/api/nodes/{id}/incoming", get(edges::get_incoming_edges))
         .layer(middleware::from_fn(auth_middleware))

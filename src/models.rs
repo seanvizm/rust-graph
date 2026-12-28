@@ -108,6 +108,16 @@ pub struct NeighborResponse {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
+pub struct GraphPathResponse {
+    /// Number of edges in the path
+    pub depth: usize,
+    /// Nodes ordered from the requested source to the target
+    pub nodes: Vec<Node>,
+    /// Edges ordered along the path
+    pub edges: Vec<Edge>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct HealthResponse {
     /// Overall system status
     #[schema(example = "healthy")]

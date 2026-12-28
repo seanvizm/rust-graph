@@ -33,6 +33,7 @@ pub async fn auth_middleware(
     // Get API key from environment
     let valid_api_key = env::var("API_KEY")
         .unwrap_or_else(|_| "your-secret-api-key-here".to_string());
+    let configured_api_keys = env::var("API_KEYS").ok();
 
     // Check for API key in headers
     // Support both "X-API-Key" and "Authorization: Bearer <token>" formats
@@ -47,7 +48,7 @@ pub async fn auth_middleware(
         });
 
     match api_key {
-        Some(key) if is_valid_key(key, &valid_api_key) => {
+        Some(key) if is_valid_key(key, &valid_api_key, configured_api_keys.as_deref()) => {
             // Key is valid, proceed to the next handler
             Ok(next.run(request).await)
         }
@@ -68,9 +69,8 @@ pub async fn auth_middleware(
 
 /// Check if the provided key is valid
 /// Supports both single key and comma-separated multiple keys
-fn is_valid_key(provided_key: &str, configured_key: &str) -> bool {
-    // Check if API_KEYS environment variable exists for multiple keys
-    if let Ok(api_keys) = env::var("API_KEYS") {
+fn is_valid_key(provided_key: &str, configured_key: &str, configured_keys: Option<&str>) -> bool {
+    if let Some(api_keys) = configured_keys {
         return api_keys
             .split(',')
             .map(|k| k.trim())
@@ -122,17 +122,16 @@ mod tests {
 
     #[test]
     fn test_is_valid_key_single() {
-        assert!(is_valid_key("test-key", "test-key"));
-        assert!(!is_valid_key("wrong-key", "test-key"));
+        assert!(is_valid_key("test-key", "test-key", None));
+        assert!(!is_valid_key("wrong-key", "test-key", None));
     }
 
     #[test]
     fn test_is_valid_key_multiple() {
-        env::set_var("API_KEYS", "key1,key2,key3");
-        assert!(is_valid_key("key1", "test-key"));
-        assert!(is_valid_key("key2", "test-key"));
-        assert!(is_valid_key("key3", "test-key"));
-        assert!(!is_valid_key("key4", "test-key"));
-        env::remove_var("API_KEYS");
+        let configured_keys = Some("key1,key2,key3");
+        assert!(is_valid_key("key1", "test-key", configured_keys));
+        assert!(is_valid_key("key2", "test-key", configured_keys));
+        assert!(is_valid_key("key3", "test-key", configured_keys));
+        assert!(!is_valid_key("key4", "test-key", configured_keys));
     }
 }

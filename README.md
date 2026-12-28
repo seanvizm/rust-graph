@@ -86,6 +86,7 @@ src/
 
 ### Graph Operations
 - `GET /api/nodes/{id}/neighbors` - Get all neighboring nodes (Auth required)
+- `GET /api/nodes/{id}/paths/{target_id}` - Find a shortest bounded path (Auth required)
 - `GET /api/nodes/{id}/outgoing` - Get outgoing edges from a node (Auth required)
 - `GET /api/nodes/{id}/incoming` - Get incoming edges to a node (Auth required)
 
@@ -299,6 +300,10 @@ curl -X POST http://localhost:3000/api/edges \
 curl http://localhost:3000/api/nodes/{node-id}/neighbors \
   -H "X-API-Key: your-secret-api-key-here"
 
+# Find the shortest outgoing path of up to 3 edges
+curl "http://localhost:3000/api/nodes/{source-id}/paths/{target-id}?max_depth=3&direction=outgoing" \
+  -H "X-API-Key: your-secret-api-key-here"
+
 # Get outgoing edges
 curl http://localhost:3000/api/nodes/{node-id}/outgoing \
   -H "X-API-Key: your-secret-api-key-here"
@@ -427,8 +432,12 @@ cargo watch -i "*.md" -x run
 
 ### Running Tests
 ```bash
-cargo test
+./run-tests.sh
 ```
+
+The runner executes `cargo test --all-targets`. The suite covers single and
+multiple API keys plus bounded graph traversal behavior, including shortest
+paths, direction, relationship filtering, depth limits, and the traversal cap.
 
 ### Testing Authentication
 A test script is provided to verify authentication is working correctly:
