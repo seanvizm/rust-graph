@@ -3,13 +3,16 @@ use axum::{
     // http::StatusCode,
     response::Json,
 };
+use time::OffsetDateTime;
 use uuid::Uuid;
-use chrono::Utc;
 // use std::collections::HashMap;
 
 use crate::{
-    models::{Node, CreateNodeRequest, GraphResponse, NeighborResponse},
     errors::{ApiError, ApiResult},
+    models::{
+        CreateNodeRequest, ErrorResponse, GraphResponse, NeighborResponse, NeighborResponseWrapper,
+        Node, NodeResponse, NodesResponse, StringResponse,
+    },
     AppState,
 };
 
@@ -36,10 +39,12 @@ pub async fn create_node(
 ) -> ApiResult<Json<GraphResponse<Node>>> {
     // Validate input
     if payload.label.trim().is_empty() {
-        return Err(ApiError::ValidationError("Label cannot be empty".to_string()));
+        return Err(ApiError::ValidationError(
+            "Label cannot be empty".to_string(),
+        ));
     }
 
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let node = Node {
         id: Uuid::new_v4(),
         label: payload.label,
@@ -135,18 +140,27 @@ pub async fn delete_node(
 
     // Delete outgoing edges
     for edge in outgoing_edges {
-        state.db.delete_edge(edge.from_id, edge.to_id, &edge.relationship_type).await?;
+        state
+            .db
+            .delete_edge(edge.from_id, edge.to_id, &edge.relationship_type)
+            .await?;
     }
 
     // Delete incoming edges
     for edge in incoming_edges {
-        state.db.delete_edge(edge.from_id, edge.to_id, &edge.relationship_type).await?;
+        state
+            .db
+            .delete_edge(edge.from_id, edge.to_id, &edge.relationship_type)
+            .await?;
     }
 
     // Delete the node
     state.db.delete_node(id).await?;
 
-    Ok(Json(GraphResponse::success(format!("Node {} deleted successfully", id))))
+    Ok(Json(GraphResponse::success(format!(
+        "Node {} deleted successfully",
+        id
+    ))))
 }
 
 #[utoipa::path(

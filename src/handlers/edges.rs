@@ -3,14 +3,17 @@ use axum::{
     // http::StatusCode,
     response::Json,
 };
+use time::OffsetDateTime;
 use uuid::Uuid;
-use chrono::Utc;
 // use std::collections::HashMap;
 use serde::Deserialize;
 
 use crate::{
-    models::{Edge, CreateEdgeRequest, GraphResponse},
     errors::{ApiError, ApiResult},
+    models::{
+        CreateEdgeRequest, Edge, EdgeResponse, EdgesResponse, ErrorResponse, GraphResponse,
+        StringResponse,
+    },
     AppState,
 };
 
@@ -43,27 +46,39 @@ pub async fn create_edge(
 ) -> ApiResult<Json<GraphResponse<Edge>>> {
     // Validate input
     if payload.relationship_type.trim().is_empty() {
-        return Err(ApiError::ValidationError("Relationship type cannot be empty".to_string()));
+        return Err(ApiError::ValidationError(
+            "Relationship type cannot be empty".to_string(),
+        ));
     }
 
     // Check if both nodes exist
     if state.db.get_node(payload.from_id).await?.is_none() {
-        return Err(ApiError::NotFound(format!("Source node with id {} not found", payload.from_id)));
+        return Err(ApiError::NotFound(format!(
+            "Source node with id {} not found",
+            payload.from_id
+        )));
     }
 
     if state.db.get_node(payload.to_id).await?.is_none() {
-        return Err(ApiError::NotFound(format!("Target node with id {} not found", payload.to_id)));
+        return Err(ApiError::NotFound(format!(
+            "Target node with id {} not found",
+            payload.to_id
+        )));
     }
 
     // Check if edge already exists
-    if let Some(_) = state.db.get_edge(payload.from_id, payload.to_id, &payload.relationship_type).await? {
+    if let Some(_) = state
+        .db
+        .get_edge(payload.from_id, payload.to_id, &payload.relationship_type)
+        .await?
+    {
         return Err(ApiError::BadRequest(format!(
             "Edge with relationship type '{}' already exists between nodes {} and {}",
             payload.relationship_type, payload.from_id, payload.to_id
         )));
     }
 
-    let now = Utc::now();
+    let now = OffsetDateTime::now_utc();
     let edge = Edge {
         from_id: payload.from_id,
         to_id: payload.to_id,
@@ -105,10 +120,15 @@ pub async fn get_edge(
     Path((from_id, to_id)): Path<(Uuid, Uuid)>,
     Query(params): Query<EdgeQuery>,
 ) -> ApiResult<Json<GraphResponse<Edge>>> {
-    let relationship_type = params.relationship_type
-        .ok_or_else(|| ApiError::BadRequest("relationship_type query parameter is required".to_string()))?;
+    let relationship_type = params.relationship_type.ok_or_else(|| {
+        ApiError::BadRequest("relationship_type query parameter is required".to_string())
+    })?;
 
-    match state.db.get_edge(from_id, to_id, &relationship_type).await? {
+    match state
+        .db
+        .get_edge(from_id, to_id, &relationship_type)
+        .await?
+    {
         Some(edge) => Ok(Json(GraphResponse::success(edge))),
         None => Err(ApiError::NotFound(format!(
             "Edge with relationship type '{}' not found between nodes {} and {}",
@@ -175,18 +195,27 @@ pub async fn delete_edge(
     Path((from_id, to_id)): Path<(Uuid, Uuid)>,
     Query(params): Query<EdgeQuery>,
 ) -> ApiResult<Json<GraphResponse<String>>> {
-    let relationship_type = params.relationship_type
-        .ok_or_else(|| ApiError::BadRequest("relationship_type query parameter is required".to_string()))?;
+    let relationship_type = params.relationship_type.ok_or_else(|| {
+        ApiError::BadRequest("relationship_type query parameter is required".to_string())
+    })?;
 
     // Check if edge exists first
-    if state.db.get_edge(from_id, to_id, &relationship_type).await?.is_none() {
+    if state
+        .db
+        .get_edge(from_id, to_id, &relationship_type)
+        .await?
+        .is_none()
+    {
         return Err(ApiError::NotFound(format!(
             "Edge with relationship type '{}' not found between nodes {} and {}",
             relationship_type, from_id, to_id
         )));
     }
 
-    state.db.delete_edge(from_id, to_id, &relationship_type).await?;
+    state
+        .db
+        .delete_edge(from_id, to_id, &relationship_type)
+        .await?;
 
     Ok(Json(GraphResponse::success(format!(
         "Edge with relationship type '{}' deleted successfully between nodes {} and {}",

@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
-use chrono::{DateTime, Utc};
 use std::collections::HashMap;
+use time::OffsetDateTime;
 use utoipa::ToSchema;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct Node {
@@ -16,9 +16,11 @@ pub struct Node {
     #[schema(example = json!({"name": "Sean VizM", "age": "48"}))]
     pub properties: HashMap<String, String>,
     /// Timestamp when the node was created
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// Timestamp when the node was last updated
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -46,9 +48,11 @@ pub struct Edge {
     #[schema(example = json!({"position": "Software Engineer", "start_date": "2022-02-08"}))]
     pub properties: HashMap<String, String>,
     /// Timestamp when the edge was created
-    pub created_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub created_at: OffsetDateTime,
     /// Timestamp when the edge was last updated
-    pub updated_at: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub updated_at: OffsetDateTime,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
@@ -96,16 +100,6 @@ impl<T: Serialize> GraphResponse<T> {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
-pub struct NodeWithEdges {
-    /// The node data
-    pub node: Node,
-    /// Edges going out from this node
-    pub outgoing_edges: Vec<Edge>,
-    /// Edges coming into this node
-    pub incoming_edges: Vec<Edge>,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize, ToSchema)]
 pub struct NeighborResponse {
     /// List of neighboring nodes
     pub neighbors: Vec<Node>,
@@ -119,7 +113,8 @@ pub struct HealthResponse {
     #[schema(example = "healthy")]
     pub status: String,
     /// Current timestamp
-    pub timestamp: DateTime<Utc>,
+    #[serde(with = "time::serde::rfc3339")]
+    pub timestamp: OffsetDateTime,
     /// Database connection status
     #[schema(example = "connected")]
     pub database: String,

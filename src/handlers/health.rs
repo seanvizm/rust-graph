@@ -1,13 +1,10 @@
-use axum::{
-    extract::State,
-    response::Json,
-};
-use chrono::Utc;
+use axum::{extract::State, response::Json};
+use time::OffsetDateTime;
 use utoipa;
 
 use crate::{
-    models::{HealthResponse, GraphResponse},
     errors::ApiResult,
+    models::{ErrorResponse, GraphResponse, HealthResponse, HealthResponseWrapper},
     AppState,
 };
 
@@ -31,8 +28,13 @@ pub async fn health_check(
     };
 
     let health = HealthResponse {
-        status: if database_status == "connected" { "healthy" } else { "unhealthy" }.to_string(),
-        timestamp: Utc::now(),
+        status: if database_status == "connected" {
+            "healthy"
+        } else {
+            "unhealthy"
+        }
+        .to_string(),
+        timestamp: OffsetDateTime::now_utc(),
         database: database_status.to_string(),
     };
 

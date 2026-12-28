@@ -1,5 +1,5 @@
 # ---- Build Stage ----
-FROM rust:1.77 as builder
+FROM rust:1.101 as builder
 
 WORKDIR /usr/src/app
 
