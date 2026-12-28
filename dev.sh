@@ -66,12 +66,16 @@ if [ "$wait_for_compose_cassandra" = true ]; then
         docker-compose logs --tail=50 cassandra >&2 || true
         exit 1
     fi
-    cassandra_peer_ip=$(docker-compose exec -T cassandra hostname -i | awk '{print $1}')
-    if [ -z "$cassandra_peer_ip" ]; then
-        echo -e "${YELLOW}❌ Could not determine Cassandra's Docker address.${NC}" >&2
+    # Cassandra advertises rpc_address to native-protocol clients. The Docker
+    # image may report 0.0.0.0 here, which differs from the container interface IP.
+    cassandra_peer_address=$(docker-compose exec -T cassandra \
+        cqlsh -e 'SELECT rpc_address FROM system.local' \
+        | awk '$1 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ { print $1; exit }')
+    if [ -z "$cassandra_peer_address" ]; then
+        echo -e "${YELLOW}❌ Could not determine Cassandra's advertised RPC address.${NC}" >&2
         exit 1
     fi
-    export CASSANDRA_PEER_ADDRESS="${cassandra_peer_ip}:9042"
+    export CASSANDRA_PEER_ADDRESS="${cassandra_peer_address}:9042"
 else
     echo -e "${GREEN}✅ Cassandra is already running${NC}"
 fi

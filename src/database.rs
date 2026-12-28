@@ -3,10 +3,9 @@ use crate::models::{Edge, Node};
 use scylla::response::query_result::QueryResult;
 use scylla::{
     client::{session::Session, session_builder::SessionBuilder},
-    statement::prepared::PreparedStatement,
+    statement::{batch::{Batch, BatchType}, prepared::PreparedStatement},
     DeserializeRow,
 };
-use serde_json;
 use std::{collections::HashMap, net::SocketAddr, sync::Arc};
 use time::OffsetDateTime;
 use tracing::{error, info, warn};
@@ -20,17 +19,20 @@ pub struct CassandraClient {
     list_nodes_stmt: PreparedStatement,
     delete_node_stmt: PreparedStatement,
     create_edge_stmt: PreparedStatement,
+    create_incoming_edge_stmt: PreparedStatement,
     get_edge_stmt: PreparedStatement,
     delete_edge_stmt: PreparedStatement,
+    delete_incoming_edge_stmt: PreparedStatement,
     get_outgoing_edges_stmt: PreparedStatement,
     get_incoming_edges_stmt: PreparedStatement,
+    get_legacy_incoming_edges_stmt: PreparedStatement,
 }
 
 #[derive(DeserializeRow)]
 struct NodeRow {
     id: Uuid,
     label: String,
-    properties: String, // JSON string
+    properties: HashMap<String, String>,
     created_at: OffsetDateTime,
     updated_at: OffsetDateTime,
 }
@@ -40,7 +42,7 @@ struct EdgeRow {
     from_id: Uuid,
     to_id: Uuid,
     relationship_type: String,
-    properties: String, // JSON string
+    properties: HashMap<String, String>,
     created_at: OffsetDateTime,
     updated_at: OffsetDateTime,
 }
@@ -99,6 +101,11 @@ impl CassandraClient {
             .await
             .map_err(DatabaseError::from)?;
 
+        let create_incoming_edge_stmt = session
+            .prepare("INSERT INTO graph_db.edges_by_target (to_id, from_id, relationship_type, properties, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+            .await
+            .map_err(DatabaseError::from)?;
+
         let get_edge_stmt = session
             .prepare("SELECT from_id, to_id, relationship_type, properties, created_at, updated_at FROM graph_db.edges WHERE from_id = ? AND to_id = ? AND relationship_type = ?")
             .await
@@ -109,12 +116,24 @@ impl CassandraClient {
             .await
             .map_err(DatabaseError::from)?;
 
+        let delete_incoming_edge_stmt = session
+            .prepare("DELETE FROM graph_db.edges_by_target WHERE to_id = ? AND from_id = ? AND relationship_type = ?")
+            .await
+            .map_err(DatabaseError::from)?;
+
         let get_outgoing_edges_stmt = session
             .prepare("SELECT from_id, to_id, relationship_type, properties, created_at, updated_at FROM graph_db.edges WHERE from_id = ?")
             .await
             .map_err(DatabaseError::from)?;
 
         let get_incoming_edges_stmt = session
+            .prepare("SELECT from_id, to_id, relationship_type, properties, created_at, updated_at FROM graph_db.edges_by_target WHERE to_id = ?")
+            .await
+            .map_err(DatabaseError::from)?;
+
+        // Keep reading the old indexed table while existing data is migrated into
+        // the target-partitioned adjacency table.
+        let get_legacy_incoming_edges_stmt = session
             .prepare("SELECT from_id, to_id, relationship_type, properties, created_at, updated_at FROM graph_db.edges WHERE to_id = ?")
             .await
             .map_err(DatabaseError::from)?;
@@ -126,10 +145,13 @@ impl CassandraClient {
             list_nodes_stmt,
             delete_node_stmt,
             create_edge_stmt,
+            create_incoming_edge_stmt,
             get_edge_stmt,
             delete_edge_stmt,
+            delete_incoming_edge_stmt,
             get_outgoing_edges_stmt,
             get_incoming_edges_stmt,
+            get_legacy_incoming_edges_stmt,
         })
     }
 
@@ -182,6 +204,25 @@ impl CassandraClient {
             .await
             .map_err(DatabaseError::from)?;
 
+        // Cassandra is query-driven: keep one adjacency partition per source and
+        // one per target so either traversal direction is a partition-local read.
+        let create_incoming_edges_table = "
+            CREATE TABLE IF NOT EXISTS graph_db.edges_by_target (
+                to_id UUID,
+                from_id UUID,
+                relationship_type TEXT,
+                properties MAP<TEXT, TEXT>,
+                created_at TIMESTAMP,
+                updated_at TIMESTAMP,
+                PRIMARY KEY (to_id, from_id, relationship_type)
+            )
+        ";
+
+        session
+            .query_unpaged(create_incoming_edges_table, ())
+            .await
+            .map_err(DatabaseError::from)?;
+
         // Create index for incoming edges lookup
         let create_incoming_edges_index = "
             CREATE INDEX IF NOT EXISTS edges_to_id_idx ON graph_db.edges (to_id)
@@ -213,13 +254,10 @@ impl CassandraClient {
 
     // Node operations
     pub async fn create_node(&self, node: &Node) -> Result<(), DatabaseError> {
-        let properties_json =
-            serde_json::to_string(&node.properties).map_err(DatabaseError::from)?;
-
         let values = (
             node.id,
             &node.label,
-            properties_json,
+            &node.properties,
             node.created_at,
             node.updated_at,
         );
@@ -247,13 +285,10 @@ impl CassandraClient {
             error!("Failed to parse node row: {}", e);
             DatabaseError::InvalidColumnType
         })? {
-            let properties: HashMap<String, String> =
-                serde_json::from_str(&node_row.properties).map_err(DatabaseError::from)?;
-
             return Ok(Some(Node {
                 id: node_row.id,
                 label: node_row.label,
-                properties,
+                properties: node_row.properties,
                 created_at: node_row.created_at,
                 updated_at: node_row.updated_at,
             }));
@@ -285,13 +320,10 @@ impl CassandraClient {
                 DatabaseError::InvalidColumnType
             })?;
 
-            let properties: HashMap<String, String> =
-                serde_json::from_str(&node_row.properties).map_err(DatabaseError::from)?;
-
             nodes.push(Node {
                 id: node_row.id,
                 label: node_row.label,
-                properties,
+                properties: node_row.properties,
                 created_at: node_row.created_at,
                 updated_at: node_row.updated_at,
             });
@@ -311,20 +343,30 @@ impl CassandraClient {
 
     // Edge operations
     pub async fn create_edge(&self, edge: &Edge) -> Result<(), DatabaseError> {
-        let properties_json =
-            serde_json::to_string(&edge.properties).map_err(DatabaseError::from)?;
-
-        let values = (
+        let outgoing_values = (
             edge.from_id,
             edge.to_id,
             &edge.relationship_type,
-            properties_json,
+            &edge.properties,
             edge.created_at,
             edge.updated_at,
         );
 
+        let incoming_values = (
+            edge.to_id,
+            edge.from_id,
+            &edge.relationship_type,
+            &edge.properties,
+            edge.created_at,
+            edge.updated_at,
+        );
+
+        let mut batch = Batch::new(BatchType::Logged);
+        batch.append_statement(self.create_edge_stmt.clone());
+        batch.append_statement(self.create_incoming_edge_stmt.clone());
+
         self.session
-            .execute_unpaged(&self.create_edge_stmt, values)
+            .batch(&batch, (outgoing_values, incoming_values))
             .await
             .map_err(DatabaseError::from)?;
 
@@ -374,7 +416,26 @@ impl CassandraClient {
             .await
             .map_err(DatabaseError::from)?;
 
-        self.parse_edges_from_result(result).await
+        let mut edges = self.parse_edges_from_result(result).await?;
+        let legacy_result = self
+            .session
+            .execute_unpaged(&self.get_legacy_incoming_edges_stmt, (to_id,))
+            .await
+            .map_err(DatabaseError::from)?;
+
+        // The old table remains the source of truth for pre-migration rows.
+        // Merge by edge identity so new writes are returned only once.
+        let mut seen: std::collections::HashSet<(Uuid, Uuid, String)> = edges
+            .iter()
+            .map(|edge| (edge.from_id, edge.to_id, edge.relationship_type.clone()))
+            .collect();
+        for edge in self.parse_edges_from_result(legacy_result).await? {
+            if seen.insert((edge.from_id, edge.to_id, edge.relationship_type.clone())) {
+                edges.push(edge);
+            }
+        }
+
+        Ok(edges)
     }
 
     pub async fn delete_edge(
@@ -383,8 +444,18 @@ impl CassandraClient {
         to_id: Uuid,
         relationship_type: &str,
     ) -> Result<bool, DatabaseError> {
+        let mut batch = Batch::new(BatchType::Logged);
+        batch.append_statement(self.delete_edge_stmt.clone());
+        batch.append_statement(self.delete_incoming_edge_stmt.clone());
+
         self.session
-            .execute_unpaged(&self.delete_edge_stmt, (from_id, to_id, relationship_type))
+            .batch(
+                &batch,
+                (
+                    (from_id, to_id, relationship_type),
+                    (to_id, from_id, relationship_type),
+                ),
+            )
             .await
             .map_err(DatabaseError::from)?;
 
@@ -393,14 +464,11 @@ impl CassandraClient {
 
     // Helper methods
     fn edge_row_to_edge(&self, edge_row: EdgeRow) -> Result<Edge, DatabaseError> {
-        let properties: HashMap<String, String> =
-            serde_json::from_str(&edge_row.properties).map_err(DatabaseError::from)?;
-
         Ok(Edge {
             from_id: edge_row.from_id,
             to_id: edge_row.to_id,
             relationship_type: edge_row.relationship_type,
-            properties,
+            properties: edge_row.properties,
             created_at: edge_row.created_at,
             updated_at: edge_row.updated_at,
         })

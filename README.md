@@ -328,7 +328,7 @@ CREATE TABLE nodes (
   updated_at TIMESTAMP
 );
 
--- Edges table  
+-- Outgoing adjacency: partitioned by source node
 CREATE TABLE edges (
   from_id UUID,
   to_id UUID,
@@ -339,10 +339,28 @@ CREATE TABLE edges (
   PRIMARY KEY (from_id, to_id, relationship_type)
 );
 
--- Indexes
+-- Incoming adjacency: partitioned by target node
+CREATE TABLE edges_by_target (
+  to_id UUID,
+  from_id UUID,
+  relationship_type TEXT,
+  properties MAP<TEXT, TEXT>,
+  created_at TIMESTAMP,
+  updated_at TIMESTAMP,
+  PRIMARY KEY (to_id, from_id, relationship_type)
+);
+
+-- Compatibility indexes used while reading data created by older versions
 CREATE INDEX edges_to_id_idx ON edges (to_id);
 CREATE INDEX edges_relationship_type_idx ON edges (relationship_type);
 ```
+
+The edge tables are denormalized for Cassandra's query model: outgoing traversal
+reads the source-node partition, and incoming traversal reads the target-node
+partition. Edge writes and deletes update both adjacency tables in one logged
+batch. Incoming reads also consult the legacy `edges_to_id_idx` so edges written
+before `edges_by_target` was introduced remain visible. The API currently stores
+node and edge properties as Cassandra `MAP<TEXT, TEXT>` values.
 
 ## Configuration
 

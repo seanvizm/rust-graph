@@ -1,6 +1,6 @@
 services:
   cassandra:
-    image: cassandra:5.0.9
+    image: cassandra:4.0.21
     container_name: cassandra-graph
     ports:
       - "9042:9042"
@@ -11,7 +11,7 @@ services:
       - CASSANDRA_ENDPOINT_SNITCH=GossipingPropertyFileSnitch
       - CASSANDRA_NUM_TOKENS=128
     volumes:
-      - cassandra_data:/var/lib/cassandra
+      - cassandra_data_40:/var/lib/cassandra
     healthcheck:
       test: ["CMD-SHELL", "cqlsh -e 'describe keyspaces'"]
       interval: 30s
@@ -50,3 +50,4 @@ services:
 
 volumes:
   cassandra_data:
+  cassandra_data_40:
